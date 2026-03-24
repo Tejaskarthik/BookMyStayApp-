@@ -1,32 +1,29 @@
-public class BookMyStayApp {
+import java.util.HashMap;
+import java.util.Map;
 
-    public static void main(String[] args) {
+class RoomInventory {
 
-        Room single = new SingleRoom();
-        Room doubleRoom = new DoubleRoom();
-        Room suite = new SuiteRoom();
+    private Map<String, Integer> inventory;
 
-        int singleAvailable = 5;
-        int doubleAvailable = 3;
-        int suiteAvailable = 2;
+    public RoomInventory() {
+        inventory = new HashMap<>();
+        inventory.put("Single Room", 5);
+        inventory.put("Double Room", 3);
+        inventory.put("Suite Room", 2);
+    }
 
-        System.out.println("===== Room Availability =====");
+    public int getAvailability(String roomType) {
+        return inventory.getOrDefault(roomType, 0);
+    }
 
-        System.out.println(single.getType());
-        System.out.println("Beds: " + single.getBeds());
-        System.out.println("Price: " + single.getPrice());
-        System.out.println("Available: " + singleAvailable);
-        System.out.println();
+    public void updateAvailability(String roomType, int count) {
+        inventory.put(roomType, count);
+    }
 
-        System.out.println(doubleRoom.getType());
-        System.out.println("Beds: " + doubleRoom.getBeds());
-        System.out.println("Price: " + doubleRoom.getPrice());
-        System.out.println("Available: " + doubleAvailable);
-        System.out.println();
-
-        System.out.println(suite.getType());
-        System.out.println("Beds: " + suite.getBeds());
-        System.out.println("Price: " + suite.getPrice());
-        System.out.println("Available: " + suiteAvailable);
+    public void displayInventory() {
+        System.out.println("===== Room Inventory =====");
+        for (Map.Entry<String, Integer> entry : inventory.entrySet()) {
+            System.out.println(entry.getKey() + " : " + entry.getValue());
+        }
     }
 }
