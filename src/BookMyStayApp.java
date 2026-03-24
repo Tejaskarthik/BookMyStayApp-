@@ -32,6 +32,10 @@ class Reservation {
     public String getRoomId() { return roomId; }
 }
 
+class BookingException extends Exception {
+    public BookingException(String message) { super(message); }
+}
+
 class RoomInventory {
     private Map<String, Integer> inventory = new HashMap<>();
     public RoomInventory() {
@@ -40,7 +44,12 @@ class RoomInventory {
         inventory.put("Suite Room", 2);
     }
     public boolean isAvailable(String roomType) { return inventory.getOrDefault(roomType,0)>0; }
-    public void decrement(String roomType) { inventory.put(roomType, inventory.get(roomType)-1); }
+    public void decrement(String roomType) throws BookingException {
+        if(!inventory.containsKey(roomType)) throw new BookingException("Invalid room type: " + roomType);
+        int current = inventory.get(roomType);
+        if(current <= 0) throw new BookingException("No rooms available for: " + roomType);
+        inventory.put(roomType, current-1);
+    }
 }
 
 class BookingQueue {
@@ -59,41 +68,21 @@ class BookingService {
         List<Reservation> confirmed = new ArrayList<>();
         while(queue.hasRequests()) {
             Reservation r = queue.pollRequest();
-            String type = r.getRoomType();
-            if(inventory.isAvailable(type)) {
-                String roomId = generateRoomId(type);
-                allocatedRooms.putIfAbsent(type, new HashSet<>());
-                allocatedRooms.get(type).add(roomId);
-                inventory.decrement(type);
-                Reservation confirmedRes = new Reservation(r.getGuestName(), type, roomId);
+            try {
+                inventory.decrement(r.getRoomType());
+                String roomId = generateRoomId(r.getRoomType());
+                allocatedRooms.putIfAbsent(r.getRoomType(), new HashSet<>());
+                allocatedRooms.get(r.getRoomType()).add(roomId);
+                Reservation confirmedRes = new Reservation(r.getGuestName(), r.getRoomType(), roomId);
                 confirmed.add(confirmedRes);
-                System.out.println("Reservation Confirmed: " + r.getGuestName() + " -> " + type + " [" + roomId + "]");
-            } else {
-                System.out.println("No availability for " + r.getGuestName() + " -> " + type);
+                System.out.println("Reservation Confirmed: " + r.getGuestName() + " -> " + r.getRoomType() + " [" + roomId + "]");
+            } catch (BookingException e) {
+                System.out.println("Booking Failed: " + e.getMessage());
             }
         }
         return confirmed;
     }
-    private String generateRoomId(String type) {
-        roomIdCounter++;
-        return type.substring(0,2).toUpperCase()+roomIdCounter;
-    }
-}
-
-class BookingHistory {
-    private List<Reservation> history = new ArrayList<>();
-    public void addReservation(Reservation res) { history.add(res); }
-    public List<Reservation> getAllReservations() { return Collections.unmodifiableList(history); }
-}
-
-class BookingReportService {
-    public void generateReport(BookingHistory history) {
-        System.out.println("===== Booking History Report =====");
-        for(Reservation r : history.getAllReservations()) {
-            System.out.println("Guest: " + r.getGuestName() + ", Room: " + r.getRoomType() + ", RoomID: " + r.getRoomId());
-        }
-        System.out.println("Total Bookings: " + history.getAllReservations().size());
-    }
+    private String generateRoomId(String type) { roomIdCounter++; return type.substring(0,2).toUpperCase()+roomIdCounter; }
 }
 
 public class BookMyStayApp {
@@ -103,13 +92,9 @@ public class BookMyStayApp {
         queue.addRequest(new Reservation("Alice","Single Room",""));
         queue.addRequest(new Reservation("Bob","Double Room",""));
         queue.addRequest(new Reservation("Charlie","Suite Room",""));
+        queue.addRequest(new Reservation("David","Presidential Suite",""));
+
         BookingService bookingService = new BookingService(inventory);
         List<Reservation> confirmed = bookingService.processBooking(queue);
-
-        BookingHistory history = new BookingHistory();
-        for(Reservation r : confirmed) { history.addReservation(r); }
-
-        BookingReportService reportService = new BookingReportService();
-        reportService.generateReport(history);
     }
 }
